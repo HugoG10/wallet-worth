@@ -128,7 +128,7 @@ const state = {
   confirm: null,
   loadError: "",
   user: null,
-  bank: { linked: false, institutions: [], sandbox: false },
+  bank: { linked: false, institutions: [], sandbox: false, enabled: false },
   activity: null,
   activityError: "",
   activityQuery: "",
@@ -540,25 +540,31 @@ function renderOverview() {
 
 function bankPanel() {
   const names = state.bank.institutions || [];
+  const open = state.bank.enabled;
   const copy = state.bank.linked
     ? `Linked to ${names.join(", ") || "your bank"}.`
-    : state.bank.sandbox
-      ? "This server is still using test banks."
-      : "Sign in at your bank through Plaid. Your password never reaches this app.";
-  const sync = state.bank.linked
+    : open
+      ? (state.bank.sandbox
+        ? "This server is still using test banks."
+        : "Sign in at your bank through Plaid. Your password never reaches this app.")
+      : "Bank linking is turned off. Add each plan yourself, or upload a statement.";
+  const sync = open && state.bank.linked
     ? `<button class="btn btn-ghost" type="button" data-action="sync-bank">Sync now</button>`
     : "";
   const disconnect = state.bank.linked
     ? `<button class="btn btn-ghost" type="button" data-action="ask-disconnect">Disconnect</button>`
     : "";
-  const testBank = state.bank.sandbox
+  const testBank = open && state.bank.sandbox
     ? `<button class="btn btn-ghost" type="button" data-action="load-test-bank">Load a test bank</button>`
+    : "";
+  const connect = open
+    ? `<button class="btn btn-primary" type="button" data-action="connect-bank">Connect your bank</button>`
     : "";
   return `<section class="panel block bank-panel">
     <div class="panel-head"><h2>From your bank</h2></div>
     <p class="fine">${escapeHtml(copy)}</p>
     <div class="bank-actions">
-      <button class="btn btn-primary" type="button" data-action="connect-bank">Connect your bank</button>
+      ${connect}
       ${testBank}
       <button class="btn btn-ghost" type="button" data-action="navigate" data-view="activity">Review charges</button>
       <button class="btn btn-ghost" type="button" data-action="upload-statement">Upload a statement</button>
@@ -786,7 +792,9 @@ function renderActivity() {
   if (!state.activity.length) {
     return emptyBlock(
       "No charges yet",
-      "Connect your bank or upload a statement. The charges show up here.",
+      state.bank.enabled
+        ? "Connect your bank or upload a statement. The charges show up here."
+        : "Upload a statement, or add plans yourself. Bank linking is turned off.",
     );
   }
   return `<section class="panel block">
@@ -1610,6 +1618,7 @@ async function enterApp() {
   syncButton.hidden = !state.bank.linked;
   const initial = viewFromHash();
   if (location.hash !== `#${initial}`) history.replaceState(null, "", `#${initial}`);
+  if (typeof window.wwPage === "function") window.wwPage(location.pathname + location.hash);
   state.view = initial;
   document.getElementById("page-title").textContent = "Loading subscriptions";
   document.getElementById("view").textContent = "Loading subscriptions…";

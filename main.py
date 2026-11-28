@@ -70,22 +70,57 @@ PLAID_SYNC_CODES = {
     "DEFAULT_UPDATE",
 }
 DUMMY_HASH = generate_password_hash("not-a-real-password", method="scrypt")
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "same-origin",
-    "Content-Security-Policy": (
+
+
+def bank_links_open() -> bool:
+    """Real and test bank connections stay off until this is explicitly enabled."""
+    return os.environ.get("BANK_LINKS_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+
+
+def measurement_id() -> str | None:
+    """A public GA4 id such as G-ABC123. Anything else is ignored."""
+    value = os.environ.get("GA_MEASUREMENT_ID", "").strip().upper()
+    if re.fullmatch(r"G-[A-Z0-9]+", value):
+        return value
+    return None
+
+
+def _content_security_policy() -> str:
+    script = ["'self'", "https://cdn.plaid.com"]
+    connect = [
+        "'self'",
+        "https://cdn.plaid.com",
+        "https://production.plaid.com",
+        "https://sandbox.plaid.com",
+        "https://development.plaid.com",
+    ]
+    if measurement_id():
+        script.append("https://www.googletagmanager.com")
+        connect.extend(
+            [
+                "https://www.googletagmanager.com",
+                "https://www.google-analytics.com",
+                "https://analytics.google.com",
+                "https://region1.google-analytics.com",
+            ]
+        )
+    return (
         "default-src 'self'; "
-        "script-src 'self' https://cdn.plaid.com; "
-        "connect-src 'self' https://cdn.plaid.com https://production.plaid.com "
-        "https://sandbox.plaid.com https://development.plaid.com; "
+        f"script-src {' '.join(script)}; "
+        f"connect-src {' '.join(connect)}; "
         "frame-src https://cdn.plaid.com; "
         "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
         "font-src https://fonts.gstatic.com; "
         "img-src 'self' data:; "
         "base-uri 'self'; "
         "form-action 'self'"
-    ),
+    )
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
 }
 
 
@@ -160,6 +195,7 @@ def create_app(
     def security_headers(response):
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        response.headers["Content-Security-Policy"] = _content_security_policy()
         return response
 
     @app.before_request
@@ -188,6 +224,33 @@ def create_app(
     @app.get("/css/<path:filename>")
     def styles(filename):
         return send_from_directory(FRONTEND / "css", filename)
+
+    @app.get("/js/analytics.js")
+    def analytics_script():
+        measurement = measurement_id()
+        if measurement is None:
+            body = "window.wwPage=function(){};\n"
+        else:
+            safe_id = json.dumps(measurement)
+            body = (
+                "window.dataLayer=window.dataLayer||[];\n"
+                "function gtag(){dataLayer.push(arguments);}\n"
+                "gtag('js', new Date());\n"
+                f"gtag('config', {safe_id}, {{send_page_view: false}});\n"
+                "window.wwPage=function(path){\n"
+                "  if (window.wwLastPath===path) return;\n"
+                "  window.wwLastPath=path;\n"
+                "  gtag('event', 'page_view', {page_path: path, page_location: location.origin + path});\n"
+                "};\n"
+                "var wwAnalytics=document.createElement('script');\n"
+                "wwAnalytics.async=true;\n"
+                f"wwAnalytics.src='https://www.googletagmanager.com/gtag/js?id='+{safe_id};\n"
+                "document.head.appendChild(wwAnalytics);\n"
+                "window.wwPage(location.pathname + location.hash);\n"
+            )
+        response = Response(body, mimetype="application/javascript")
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/js/<path:filename>")
     def scripts(filename):
@@ -249,6 +312,7 @@ def create_app(
                     "linked": bool(items),
                     "institutions": [item["institution"] for item in items],
                     "sandbox": sandbox_mode(),
+                    "enabled": bank_links_open(),
                 },
             }
         )
@@ -458,6 +522,8 @@ def create_app(
 
     @app.post("/api/bank/link-token")
     def bank_link_token():
+        if not bank_links_open():
+            return jsonify({"errors": ["Bank linking is not available."]}), 404
         webhook, redirect = _plaid_callbacks()
         try:
             token = create_link_token(session["user_id"], webhook=webhook, redirect_uri=redirect)
@@ -469,6 +535,8 @@ def create_app(
 
     @app.post("/api/bank/sandbox")
     def bank_sandbox():
+        if not bank_links_open():
+            return jsonify({"errors": ["Bank linking is not available."]}), 404
         if not sandbox_mode():
             return jsonify({"errors": ["The test bank is only available in sandbox."]}), 404
         try:
@@ -489,6 +557,8 @@ def create_app(
 
     @app.post("/api/bank/exchange")
     def bank_exchange():
+        if not bank_links_open():
+            return jsonify({"errors": ["Bank linking is not available."]}), 404
         payload = request.get_json(silent=True) or {}
         public_token = payload.get("publicToken")
         if not public_token_allowed(public_token):
@@ -514,6 +584,8 @@ def create_app(
 
     @app.post("/api/bank/sync")
     def bank_sync():
+        if not bank_links_open():
+            return jsonify({"errors": ["Bank linking is not available."]}), 404
         user_id = session["user_id"]
         if not store.list_bank_items(user_id):
             return jsonify({"errors": ["Connect a bank first."]}), 400

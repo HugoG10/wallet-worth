@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/css/styles.css?v=17">
+  <script src="/js/analytics.js"></script>
 </head>
 <body class="is-signed-out">
   <a class="skip" href="#view">Skip to content</a>
@@ -297,9 +298,9 @@
         <h2>Plaid</h2>
         <p>Plaid is optional. In production the app requests transaction history. Plaid, not Wallet Worth, collects the bank login. Disconnect removes the item at Plaid when that call succeeds, then deletes the imported bank charges stored here. Statement uploads are kept until you delete the account or remove those plans.</p>
         <h2>Analytics</h2>
-        <p>The owner can see registration totals. The app does not run a visitor analytics product and does not use cross-site fingerprinting. A first-touch source is saved in this browser and sent only if you create an account.</p>
+        <p>The owner can see registration totals. If the host sets a Google Analytics measurement ID, the site loads Google Analytics 4. Google then receives the page address and browser information. Subscription names, prices, bank data, and the account email are not sent to Google. When that ID is not set, the analytics script does not contact Google. A first-touch source is saved in this browser and sent only if you create an account.</p>
         <h2>Cookies</h2>
-        <p>The session cookie keeps you signed in. Attribution is stored in localStorage under ww-attribution, not in a third-party cookie.</p>
+        <p>The session cookie keeps you signed in. Attribution is stored in localStorage under ww-attribution. Google Analytics, when a measurement ID is set, may set its own cookies.</p>
         <h2>Retention and deletion</h2>
         <p>Data stays until you delete the account or the owner removes the database. Delete account removes the user, subscriptions, charges, bank items, dismissals, and reviews stored for that id. A Plaid item is revoked when the disconnect call succeeds.</p>
         <h2>Privacy rights and contact</h2>
@@ -525,7 +526,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
   <button class="nav-scrim" id="nav-scrim" type="button" tabindex="-1" aria-label="Close menu"></button>
-  <script src="/js/public.js?v=8"></script>
-  <script src="/js/app.js?v=15"></script>
+  <script src="/js/public.js?v=9"></script>
+  <script src="/js/app.js?v=16"></script>
 </body>
 </html>

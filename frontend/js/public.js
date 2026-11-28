@@ -112,6 +112,7 @@
       const path = page === "home" ? "/" : `/${page}`;
       canonical.setAttribute("href", `https://subscription-manager-mu-one.vercel.app${path}`);
     }
+    if (typeof window.wwPage === "function") window.wwPage(location.pathname + location.hash);
   }
 
   function placeGate(page) {

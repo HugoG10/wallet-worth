@@ -136,6 +136,35 @@ class GrowthApiTests(unittest.TestCase):
         self.assertEqual(about.status_code, 200)
         self.assertIn(b"About Wallet Worth", about.data)
         self.assertIn(b"Draft for review", self.client.get("/terms").data)
+        previous = os.environ.pop("GA_MEASUREMENT_ID", None)
+        try:
+            idle = self.client.get("/js/analytics.js")
+            self.assertEqual(idle.status_code, 200)
+            self.assertNotIn(b"googletagmanager", idle.data)
+            self.assertNotIn("googletagmanager", self.client.get("/").headers["Content-Security-Policy"])
+        finally:
+            if previous is not None:
+                os.environ["GA_MEASUREMENT_ID"] = previous
         self.assertNotIn(b"bank-level", self.client.get("/privacy").data.lower())
         milestone = self.client.get("/api/milestone").get_json()
         self.assertFalse(milestone["visible"])
+
+    def test_analytics_script_loads_only_a_valid_measurement_id(self):
+        previous = os.environ.get("GA_MEASUREMENT_ID")
+        try:
+            os.environ["GA_MEASUREMENT_ID"] = "g-ab12cd"
+            script = self.client.get("/js/analytics.js")
+            self.assertIn(b"G-AB12CD", script.data)
+            self.assertIn(b"https://www.googletagmanager.com/gtag/js?id=", script.data)
+            self.assertNotIn(b"email", script.data.lower())
+            policy = self.client.get("/").headers["Content-Security-Policy"]
+            self.assertIn("https://www.googletagmanager.com", policy)
+            os.environ["GA_MEASUREMENT_ID"] = "https://evil.example/script.js"
+            rejected = self.client.get("/js/analytics.js")
+            self.assertNotIn(b"evil.example", rejected.data)
+            self.assertNotIn(b"googletagmanager", rejected.data)
+        finally:
+            if previous is None:
+                os.environ.pop("GA_MEASUREMENT_ID", None)
+            else:
+                os.environ["GA_MEASUREMENT_ID"] = previous
