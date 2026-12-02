@@ -897,8 +897,8 @@ function renderUsageCard(sub) {
 }
 
 const DEMO_USAGE = {
-  total: 22,
-  eligible: 22,
+  total: 23,
+  eligible: 23,
   excluded: 0,
   dau: 6,
   wau: 14,
@@ -906,15 +906,15 @@ const DEMO_USAGE = {
   subscriptions: 86,
   registrationsToday: 2,
   registrationsWeek: 7,
-  registrationsMonth: 22,
+  registrationsMonth: 23,
   daily: [0, 1, 0, 2, 1, 0, 1, 3, 0, 1, 2, 0, 1, 1, 0, 2, 1, 0, 0, 1, 2, 1, 0, 1, 0, 2, 1, 1, 0, 2],
   weekly: [2, 3, 4, 3, 2, 1, 5, 2],
-  cumulative: [1, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 20, 22],
+  cumulative: [1, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23],
   sources: [
     { source: "direct", registrations: 9, eligible: 9 },
     { source: "linkedin", registrations: 6, eligible: 6 },
     { source: "github", registrations: 4, eligible: 4 },
-    { source: "referral", registrations: 3, eligible: 3 },
+    { source: "referral", registrations: 4, eligible: 4 },
   ],
   activity: [
     { kind: "opened", at: "2026-12-02T15:40:00Z" },
