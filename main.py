@@ -35,7 +35,7 @@ from bank import (
     subscription_from_merchant,
     without_dismissed,
 )
-from growth import build_report, clean_acquisition, export_rows
+from growth import build_report, clean_acquisition, engagement_report, export_rows
 from model import ValidationError, subscription_from_payload, summarize
 from plaid_link import (
     BankLinkUnavailable,
@@ -367,6 +367,15 @@ def create_app(
     def logout():
         session.clear()
         return jsonify({"ok": True})
+
+    @app.get("/api/usage-analytics")
+    def usage_analytics():
+        report = engagement_report(
+            store.growth_documents(),
+            store.subscriptions.count_documents({}),
+            _now(),
+        )
+        return jsonify(report)
 
     @app.get("/api/milestone")
     def milestone():

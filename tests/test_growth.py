@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from growth import build_report, is_eligible
+from growth import build_report, engagement_report, is_eligible
 from main import create_app
 
 
@@ -31,6 +31,23 @@ class GrowthMathTests(unittest.TestCase):
         self.assertFalse(report["milestones"][1]["reached"])
         self.assertFalse(is_eligible(users[-1]))
 
+    def test_engagement_report_counts_activity_without_email(self):
+        now = datetime(2026, 12, 2, 16, tzinfo=timezone.utc)
+        users = [
+            {"email": "a@school.edu", "createdAt": now, "lastSeenAt": now},
+            {
+                "email": "b@school.edu",
+                "createdAt": datetime(2026, 11, 20, tzinfo=timezone.utc),
+                "lastSeenAt": datetime(2026, 11, 28, tzinfo=timezone.utc),
+            },
+        ]
+        report = engagement_report(users, 4, now)
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(report["dau"], 1)
+        self.assertEqual(report["wau"], 2)
+        self.assertEqual(report["subscriptions"], 4)
+        self.assertNotIn("a@school.edu", str(report))
+
 
 class GrowthApiTests(unittest.TestCase):
     def setUp(self):
@@ -55,6 +72,15 @@ class GrowthApiTests(unittest.TestCase):
         response = client.post("/api/register", json=body)
         self.assertEqual(response.status_code, 201, response.get_json())
         return response
+
+    def test_usage_analytics_requires_sign_in_and_hides_email(self):
+        stranger = self.app.test_client()
+        self.assertEqual(stranger.get("/api/usage-analytics").status_code, 401)
+        self.register(self.client, "ada@example.com")
+        body = self.client.get("/api/usage-analytics").get_json()
+        self.assertEqual(body["total"], 1)
+        self.assertGreaterEqual(body["dau"], 1)
+        self.assertNotIn("ada@example.com", str(body))
 
     def test_logins_do_not_add_accounts_and_test_domains_are_excluded(self):
         self.register(self.client, "ada@example.com")

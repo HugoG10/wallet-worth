@@ -3028,6 +3028,34 @@ body.is-admin-route.is-signed-out #site-menu {
   }
 }
 
+.usage-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 12px;
+}
+
+.usage-line {
+  display: block;
+  width: 100%;
+  height: 140px;
+  margin-top: 12px;
+  color: var(--ink);
+}
+
+.usage-bars {
+  margin-top: 8px;
+}
+
+.usage-switch {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 800px) {
+  .usage-split {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

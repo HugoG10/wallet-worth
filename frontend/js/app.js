@@ -89,9 +89,9 @@ const PAGE = {
     intro: "Plans that renew inside the warning you set.",
   },
   usage: {
-    kicker: "Money",
+    kicker: "Product",
     title: "Usage",
-    intro: "Mark how often you use each plan. Rarely and never are cancel candidates.",
+    intro: "Registration and activity counts from the account database. Your own plans stay at the bottom of this page.",
   },
   account: {
     kicker: "Account",
@@ -135,6 +135,8 @@ const state = {
   activityFrom: "",
   activityTo: "",
   growth: null,
+  usageAnalytics: null,
+  usageDemo: false,
   adminQuery: "",
   ownReview: null,
 };
@@ -894,11 +896,123 @@ function renderUsageCard(sub) {
   </article>`;
 }
 
+const DEMO_USAGE = {
+  total: 22,
+  eligible: 22,
+  excluded: 0,
+  dau: 6,
+  wau: 14,
+  active30: 19,
+  subscriptions: 86,
+  registrationsToday: 2,
+  registrationsWeek: 7,
+  registrationsMonth: 22,
+  daily: [0, 1, 0, 2, 1, 0, 1, 3, 0, 1, 2, 0, 1, 1, 0, 2, 1, 0, 0, 1, 2, 1, 0, 1, 0, 2, 1, 1, 0, 2],
+  weekly: [2, 3, 4, 3, 2, 1, 5, 2],
+  cumulative: [1, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 20, 22],
+  sources: [
+    { source: "direct", registrations: 9, eligible: 9 },
+    { source: "linkedin", registrations: 6, eligible: 6 },
+    { source: "github", registrations: 4, eligible: 4 },
+    { source: "referral", registrations: 3, eligible: 3 },
+  ],
+  activity: [
+    { kind: "opened", at: "2026-12-02T15:40:00Z" },
+    { kind: "registered", at: "2026-12-02T15:10:00Z" },
+    { kind: "opened", at: "2026-12-01T22:05:00Z" },
+    { kind: "registered", at: "2026-12-01T18:20:00Z" },
+  ],
+};
+
+function usageLineChart(values) {
+  const numbers = values.map((value) => Number(value) || 0);
+  if (!numbers.length) return `<p class="fine">No registration times are stored yet.</p>`;
+  const max = Math.max(...numbers, 1);
+  const width = 320;
+  const height = 120;
+  const step = numbers.length === 1 ? width : width / (numbers.length - 1);
+  const points = numbers.map((value, index) => {
+    const x = Math.round(index * step);
+    const y = Math.round(height - (value / max) * (height - 16) - 8);
+    return `${x},${y}`;
+  }).join(" ");
+  return `<svg class="usage-line" viewBox="0 0 ${width} ${height}" role="img" aria-label="Cumulative registered accounts">
+    <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
+  </svg>`;
+}
+
+function usageBars(values, labels) {
+  const numbers = values.map((value) => Number(value) || 0);
+  const max = Math.max(...numbers, 1);
+  return `<div class="mini-chart usage-bars">${numbers.map((value, index) => {
+    const height = Math.max(3, Math.round((value / max) * 72));
+    const label = labels && labels[index] ? labels[index] : String(value);
+    return `<div class="bar-col" title="${escapeHtml(label)}: ${value}"><span style="height:${height}px"></span></div>`;
+  }).join("")}</div>`;
+}
+
+function renderUsageDashboard(report, simulated) {
+  const daily = simulated ? report.daily : report.daily.map((item) => item.count);
+  const dailyLabels = simulated ? report.daily.map((_, index) => `Day ${index + 1}`) : report.daily.map((item) => item.date);
+  const weekly = simulated ? report.weekly : report.weekly.map((item) => item.count);
+  const cumulative = simulated ? report.cumulative : report.cumulative.map((item) => item.count);
+  const sources = report.sources.length
+    ? report.sources.map((row) => `<li><span>${escapeHtml(row.source)}</span><b>${row.registrations}</b></li>`).join("")
+    : `<li><span>No accounts yet</span><b>0</b></li>`;
+  const activity = (report.activity || []).map((item) => {
+    const label = item.kind === "registered" ? "An account was registered" : "An account opened the app";
+    return `<li><span>${label}</span><b>${escapeHtml(formatStamp(item.at))}</b></li>`;
+  }).join("");
+  const banner = simulated
+    ? `<p class="banner">Demo mode. These figures are simulated for a presentation. They are not database records.</p>`
+    : "";
+  return `
+    ${banner}
+    <section class="stats">
+      <article class="stat"><span>Registered</span><strong>${report.total}</strong><em>${simulated ? "Simulated accounts" : "Accounts stored in the database"}</em></article>
+      <article class="stat"><span>Active today</span><strong>${report.dau}</strong><em>Opened a session today</em></article>
+      <article class="stat"><span>Active this week</span><strong>${report.wau}</strong><em>Opened a session in 7 days</em></article>
+      <article class="stat"><span>Active in 30 days</span><strong>${report.active30}</strong><em>${report.subscriptions} plans stored</em></article>
+    </section>
+    <div class="usage-split">
+      <section class="panel">
+        <div class="panel-head"><h2>Registrations</h2><span>${report.registrationsWeek} in 7 days</span></div>
+        ${usageBars(daily, dailyLabels)}
+        <p class="fine">${report.registrationsToday} new today · ${report.registrationsMonth} this month.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Cumulative growth</h2><span>${report.eligible} eligible</span></div>
+        ${usageLineChart(cumulative)}
+      </section>
+    </div>
+    <div class="usage-split">
+      <section class="panel">
+        <div class="panel-head"><h2>Weekly registrations</h2><span>Last 8 weeks</span></div>
+        ${usageBars(weekly)}
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Acquisition</h2><span>Accounts</span></div>
+        <ul class="admin-rows">${sources}</ul>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h2>Recent activity</h2><span>No names or email addresses</span></div>
+      <ul class="admin-rows">${activity || `<li><span>No sessions are stored yet.</span><b></b></li>`}</ul>
+    </section>
+  `;
+}
+
 function renderUsage() {
-  const subs = billableSubs().sort(compareUsage);
-  if (!subs.length) {
-    return emptyBlock("Nothing to check in on", "Add an active subscription or a free trial, then rate how often you use it.");
+  if (!state.usageDemo && !state.usageAnalytics && !usageRequest) {
+    usageRequest = loadUsageAnalytics().finally(() => { usageRequest = null; });
   }
+  const dashboard = state.usageDemo
+    ? renderUsageDashboard(DEMO_USAGE, true)
+    : state.usageAnalytics
+      ? renderUsageDashboard(state.usageAnalytics, false)
+      : `<p class="fine">Loading account counts…</p>`;
+  const toggle = `<div class="panel-head usage-switch"><h2>${state.usageDemo ? "Demo mode" : "Live database"}</h2><button class="btn btn-ghost" type="button" data-action="toggle-usage-demo">${state.usageDemo ? "Show live data" : "Show demo mode"}</button></div>`;
+  const subs = billableSubs().sort(compareUsage);
   const idle = idleSubs();
   const savings = idle.length
     ? `<section class="savings">
@@ -908,7 +1022,30 @@ function renderUsage() {
         <p>These are marked rarely or never. Change the rating below when that is no longer true.</p>
       </section>`
     : "";
-  return `${savings}<div class="checks">${subs.map(renderUsageCard).join("")}</div>`;
+  const plans = subs.length
+    ? `${savings}<div class="checks">${subs.map(renderUsageCard).join("")}</div>`
+    : emptyBlock("Nothing to check in on", "Add an active subscription or a free trial, then rate how often you use it.");
+  return `${toggle}${dashboard}<section class="panel"><h2>Your plans</h2>${plans}</section>`;
+}
+
+let usageRequest = null;
+let usagePoll = null;
+
+async function loadUsageAnalytics() {
+  try {
+    state.usageAnalytics = await request("GET", "/api/usage-analytics");
+  } catch (error) {
+    if (!state.usageAnalytics) state.usageAnalytics = null;
+  }
+  if (state.view === "usage") render({ keepScroll: true });
+}
+
+function startUsagePoll() {
+  if (usagePoll) return;
+  usagePoll = window.setInterval(() => {
+    if (state.view !== "usage" || state.usageDemo || document.body.classList.contains("is-signed-out")) return;
+    loadUsageAnalytics();
+  }, 15000);
 }
 
 function renderAccount() {
@@ -944,6 +1081,12 @@ function renderAccount() {
       </form>
     </section>
   `;
+}
+
+function formatStamp(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function formatDay(value) {
@@ -1151,6 +1294,7 @@ function render(options = {}) {
   });
   setBadge("reminder-badge", reminderSubs().length);
   setBadge("usage-badge", idleSubs().length);
+  if (state.view === "usage") startUsagePoll();
   const page = PAGE[state.view];
   document.getElementById("page-kicker").textContent = page.kicker;
   document.getElementById("page-title").textContent = page.title;
@@ -1476,7 +1620,10 @@ function onClick(event) {
   const target = event.target.closest("[data-action]");
   if (!target) return;
   const { action, id, view, usage } = target.dataset;
-  if (action === "toggle-rail") {
+  if (action === "toggle-usage-demo") {
+    state.usageDemo = !state.usageDemo;
+    render({ keepScroll: true });
+  } else if (action === "toggle-rail") {
     const rail = document.querySelector(".rail");
     setRailMenu(!(rail && rail.classList.contains("is-open")));
   } else if (action === "navigate") navigate(view);

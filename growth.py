@@ -244,6 +244,52 @@ def build_report(users: list[dict], now: datetime) -> dict:
     }
 
 
+def engagement_report(users: list[dict], subscription_count: int, now: datetime) -> dict:
+    """Aggregate account records for the usage page. No email addresses."""
+    now = _aware(now)
+    today = now.date()
+    week_ago = now - timedelta(days=7)
+    month_ago = now - timedelta(days=30)
+    dau = 0
+    wau = 0
+    active30 = 0
+    events = []
+    for user in users:
+        seen = user.get("lastSeenAt")
+        created = user.get("createdAt")
+        if isinstance(seen, datetime):
+            seen = _aware(seen)
+            if seen.date() == today:
+                dau += 1
+            if seen >= week_ago:
+                wau += 1
+            if seen >= month_ago:
+                active30 += 1
+            events.append({"kind": "opened", "at": seen.isoformat()})
+        if isinstance(created, datetime):
+            events.append({"kind": "registered", "at": _aware(created).isoformat()})
+    events.sort(key=lambda item: item["at"], reverse=True)
+    report = build_report(users, now)
+    return {
+        "total": report["total"],
+        "eligible": report["eligible"],
+        "excluded": report["excluded"],
+        "dau": dau,
+        "wau": wau,
+        "active30": active30,
+        "subscriptions": subscription_count,
+        "registrationsToday": report["today"],
+        "registrationsWeek": report["week"],
+        "registrationsMonth": report["month"],
+        "daily": report["daily"][-30:],
+        "weekly": report["weekly"][-8:],
+        "cumulative": report["cumulative"],
+        "sources": report["sources"],
+        "activity": events[:8],
+        "generatedAt": report["generatedAt"],
+    }
+
+
 def export_rows(users: list[dict]) -> list[dict]:
     """Anonymous rows for a milestone export. No email addresses."""
     rows = []
