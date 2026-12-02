@@ -969,11 +969,7 @@ function renderUsageDashboard(report, simulated) {
     const label = item.kind === "registered" ? "An account was registered" : "An account opened the app";
     return `<li><span>${label}</span><b>${escapeHtml(formatStamp(item.at))}</b></li>`;
   }).join("");
-  const note = simulated
-    ? `<p class="fine usage-demo-note">Presentation mode. These 23 accounts are simulated and are not database records.</p>`
-    : "";
   return `
-    ${note}
     <section class="stats">
       <article class="stat"><span>Registered</span><strong>${report.total}</strong><em>${simulated ? "Simulated accounts" : "Accounts stored in the database"}</em></article>
       <article class="stat"><span>Active today</span><strong>${report.dau}</strong><em>Opened a session today</em></article>
