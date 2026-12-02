@@ -136,6 +136,9 @@ class GrowthApiTests(unittest.TestCase):
         self.assertEqual(about.status_code, 200)
         self.assertIn(b"About Wallet Worth", about.data)
         self.assertIn(b"Draft for review", self.client.get("/terms").data)
+        home = self.client.get("/")
+        self.assertIn(b"Sample preview", home.data)
+        self.assertIn(b"not the live count", home.data)
         previous = os.environ.pop("GA_MEASUREMENT_ID", None)
         try:
             idle = self.client.get("/js/analytics.js")

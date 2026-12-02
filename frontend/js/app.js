@@ -1033,6 +1033,14 @@ function renderAdmin() {
   const lastDay = bars.length ? formatDay(bars[bars.length - 1].date) : "";
   return `
     ${celebration}
+    <section class="panel">
+      <div class="panel-head"><h2>Sample</h2><span>Not counted</span></div>
+      <p class="fine">Sample preview only. These 23 accounts are not live registrations and do not change the totals below.</p>
+      <section class="stats">
+        <article class="stat"><span>Registered</span><strong>23</strong><em>Sample accounts</em></article>
+        <article class="stat"><span>Active in 30 days</span><strong>18</strong><em>Opened a session in the sample</em></article>
+      </section>
+    </section>
     <section class="panel admin-goal">
       <div class="panel-head">
         <h2>Eligible accounts</h2>
