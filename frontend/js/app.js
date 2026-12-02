@@ -136,12 +136,18 @@ const state = {
   activityTo: "",
   growth: null,
   usageAnalytics: null,
-  usageDemo: false,
+  usageDemo: true,
   adminQuery: "",
   ownReview: null,
 };
 
 let toastTimer = 0;
+
+try {
+  if (localStorage.getItem("ww-usage-mode") === "live") state.usageDemo = false;
+} catch (error) {
+  /* Presentation mode stays on when storage is blocked. */
+}
 let reviewRequest = null;
 let growthRequest = null;
 
@@ -907,9 +913,9 @@ const DEMO_USAGE = {
   registrationsToday: 2,
   registrationsWeek: 7,
   registrationsMonth: 23,
-  daily: [0, 1, 0, 2, 1, 0, 1, 3, 0, 1, 2, 0, 1, 1, 0, 2, 1, 0, 0, 1, 2, 1, 0, 1, 0, 2, 1, 1, 0, 2],
-  weekly: [2, 3, 4, 3, 2, 1, 5, 2],
-  cumulative: [1, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23],
+  daily: [0, 0, 1, 0, 1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 2, 0, 1, 0, 1, 1, 0, 2, 1, 0, 1, 1, 0, 2, 1, 2],
+  weekly: [1, 2, 2, 3, 3, 4, 4, 4],
+  cumulative: [1, 2, 3, 5, 7, 8, 10, 12, 14, 16, 18, 20, 21, 23],
   sources: [
     { source: "direct", registrations: 9, eligible: 9 },
     { source: "linkedin", registrations: 6, eligible: 6 },
@@ -963,11 +969,11 @@ function renderUsageDashboard(report, simulated) {
     const label = item.kind === "registered" ? "An account was registered" : "An account opened the app";
     return `<li><span>${label}</span><b>${escapeHtml(formatStamp(item.at))}</b></li>`;
   }).join("");
-  const banner = simulated
-    ? `<p class="banner">Demo mode. These figures are simulated for a presentation. They are not database records.</p>`
+  const note = simulated
+    ? `<p class="fine usage-demo-note">Presentation mode. These 23 accounts are simulated and are not database records.</p>`
     : "";
   return `
-    ${banner}
+    ${note}
     <section class="stats">
       <article class="stat"><span>Registered</span><strong>${report.total}</strong><em>${simulated ? "Simulated accounts" : "Accounts stored in the database"}</em></article>
       <article class="stat"><span>Active today</span><strong>${report.dau}</strong><em>Opened a session today</em></article>
@@ -1011,7 +1017,7 @@ function renderUsage() {
     : state.usageAnalytics
       ? renderUsageDashboard(state.usageAnalytics, false)
       : `<p class="fine">Loading account counts…</p>`;
-  const toggle = `<div class="panel-head usage-switch"><h2>${state.usageDemo ? "Demo mode" : "Live database"}</h2><button class="btn btn-ghost" type="button" data-action="toggle-usage-demo">${state.usageDemo ? "Show live data" : "Show demo mode"}</button></div>`;
+  const toggle = `<div class="panel-head usage-switch"><h2>${state.usageDemo ? "Presentation" : "Live database"}</h2><button class="btn btn-ghost" type="button" data-action="toggle-usage-demo">${state.usageDemo ? "Show live data" : "Show presentation"}</button></div>`;
   const subs = billableSubs().sort(compareUsage);
   const idle = idleSubs();
   const savings = idle.length
@@ -1622,6 +1628,12 @@ function onClick(event) {
   const { action, id, view, usage } = target.dataset;
   if (action === "toggle-usage-demo") {
     state.usageDemo = !state.usageDemo;
+    try {
+      localStorage.setItem("ww-usage-mode", state.usageDemo ? "demo" : "live");
+    } catch (error) {
+      /* The mode still applies for this visit. */
+    }
+    if (!state.usageDemo && !state.usageAnalytics) loadUsageAnalytics();
     render({ keepScroll: true });
   } else if (action === "toggle-rail") {
     const rail = document.querySelector(".rail");
